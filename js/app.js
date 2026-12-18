@@ -1,0 +1,751 @@
+/* ============================================================
+   For You, Yusro — Birthday Edition
+   gift → flower rain → hero → cake → passkey → surprise
+   ============================================================ */
+
+(() => {
+  "use strict";
+
+  const PASSKEY = "2007";
+  const AGE = "19";
+  const NAME = "Yusro";
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  const FLOWERS = [
+    "assets/flowers/flower-1.png",
+    "assets/flowers/flower-2.png",
+    "assets/flowers/flower-3.png",
+    "assets/flowers/flower-1.png",
+    "assets/flowers/flower-2.png",
+    "assets/flowers/flower-3.png",
+    "assets/flowers/flower-3.png",
+    "assets/flowers/flower-1.png",
+    "assets/flowers/flower-1.png",
+    "assets/flowers/flower-2.png",
+  ];
+
+  /* ==========================================================
+     SFX ENGINE  (synth — applause / blow / chime / pop)
+     ========================================================== */
+  const SFX = (() => {
+    let ctx = null;
+    let master = null;
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.5;
+        master.connect(ctx.destination);
+      }
+      if (ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function tone(freq, when, dur, type = "sine", vol = 0.3) {
+      if (!ensure()) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(vol, when + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      o.connect(g);
+      g.connect(master);
+      o.start(when);
+      o.stop(when + dur + 0.05);
+    }
+
+    function applause(dur = 2.6) {
+      if (!ensure()) return;
+      const rate = ctx.sampleRate;
+      const buf = ctx.createBuffer(1, Math.floor(rate * dur), rate);
+      const d = buf.getChannelData(0);
+      const claps = [];
+      for (let i = 0; i < 110; i++) claps.push(Math.random() * dur);
+      for (const c of claps) {
+        const start = Math.floor(c * rate);
+        const span = Math.floor(0.045 * rate);
+        for (let i = 0; i < span && start + i < d.length; i++) {
+          const env = Math.pow(1 - i / span, 3);
+          d[start + i] += (Math.random() * 2 - 1) * env;
+        }
+      }
+      for (let i = 0; i < d.length; i++) {
+        const env = Math.min(1, i / (rate * 0.08)) * Math.pow(1 - i / d.length, 1.4);
+        d[i] = d[i] * 0.9 + (Math.random() * 2 - 1) * 0.25 * env;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 1700;
+      bp.Q.value = 0.7;
+      const g = ctx.createGain();
+      g.gain.value = 0.7;
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(master);
+      src.start();
+    }
+
+    function blow() {
+      if (!ensure()) return;
+      const dur = 0.6;
+      const rate = ctx.sampleRate;
+      const buf = ctx.createBuffer(1, Math.floor(rate * dur), rate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 1.6);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(3200, ctx.currentTime);
+      lp.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + dur);
+      const g = ctx.createGain();
+      g.gain.value = 0.6;
+      src.connect(lp);
+      lp.connect(g);
+      g.connect(master);
+      src.start();
+    }
+
+    function chime() {
+      if (!ensure()) return;
+      const t = ctx.currentTime;
+      [72, 76, 79, 84].forEach((m, i) => tone(440 * Math.pow(2, (m - 69) / 12), t + i * 0.09, 1.1, "sine", 0.25));
+    }
+
+    function error() {
+      if (!ensure()) return;
+      const t = ctx.currentTime;
+      tone(196, t, 0.16, "square", 0.1);
+      tone(165, t + 0.16, 0.24, "square", 0.1);
+    }
+
+    function pop() {
+      if (!ensure()) return;
+      const t = ctx.currentTime;
+      tone(880, t, 0.1, "sine", 0.14);
+      tone(1320, t + 0.05, 0.14, "sine", 0.1);
+    }
+
+    return { ensure, applause, blow, chime, error, pop };
+  })();
+
+  /* ==========================================================
+     CONFETTI
+     ========================================================== */
+  const Confetti = (() => {
+    const cv = $("#confetti");
+    const cx = cv.getContext("2d");
+    let parts = [];
+    let raf = null;
+    const COLORS = ["#800000", "#c43850", "#ffd54f", "#ffffff", "#a0522d", "#2a5a3a", "#e8737a"];
+
+    function resize() {
+      cv.width = innerWidth * devicePixelRatio;
+      cv.height = innerHeight * devicePixelRatio;
+      cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    addEventListener("resize", resize);
+    resize();
+
+    function burst(x = innerWidth / 2, y = innerHeight * 0.35, count = 140, spread = 1) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (2 + Math.random() * 8) * spread;
+        parts.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 4,
+          w: 5 + Math.random() * 7,
+          h: 8 + Math.random() * 9,
+          rot: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 0.35,
+          c: COLORS[(Math.random() * COLORS.length) | 0],
+          life: 1,
+        });
+      }
+      if (!raf) raf = requestAnimationFrame(loop);
+    }
+
+    function rain(dur = 3200) {
+      const end = Date.now() + dur;
+      const id = setInterval(() => {
+        for (let i = 0; i < 14; i++) {
+          parts.push({
+            x: Math.random() * innerWidth,
+            y: -20,
+            vx: (Math.random() - 0.5) * 2,
+            vy: 2 + Math.random() * 4,
+            w: 5 + Math.random() * 7,
+            h: 9 + Math.random() * 9,
+            rot: Math.random() * Math.PI,
+            vr: (Math.random() - 0.5) * 0.3,
+            c: COLORS[(Math.random() * COLORS.length) | 0],
+            life: 1,
+          });
+        }
+        if (Date.now() > end) clearInterval(id);
+      }, 90);
+      if (!raf) raf = requestAnimationFrame(loop);
+    }
+
+    function loop() {
+      cx.clearRect(0, 0, innerWidth, innerHeight);
+      parts = parts.filter((p) => p.life > 0 && p.y < innerHeight + 40);
+      for (const p of parts) {
+        p.vy += 0.18;
+        p.vx *= 0.99;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        if (p.y > innerHeight * 0.8) p.life -= 0.01;
+        cx.save();
+        cx.translate(p.x, p.y);
+        cx.rotate(p.rot);
+        cx.globalAlpha = Math.max(0, p.life);
+        cx.fillStyle = p.c;
+        cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cx.restore();
+      }
+      if (parts.length) raf = requestAnimationFrame(loop);
+      else {
+        raf = null;
+        cx.clearRect(0, 0, innerWidth, innerHeight);
+      }
+    }
+    return { burst, rain };
+  })();
+
+  /* ==========================================================
+     LOADING
+     ========================================================== */
+  const loading = $("#loading-overlay");
+  const hideLoading = () => loading.classList.add("done");
+  window.addEventListener("load", () => setTimeout(hideLoading, 900));
+  setTimeout(hideLoading, 4500);
+
+  /* ==========================================================
+     MUSIC (real mp3)
+     ========================================================== */
+  const music = $("#bg-music");
+  music.volume = 0.55;
+  function playMusic() {
+    music.play().catch(() => {});
+  }
+
+  /* ==========================================================
+     1. GIFT — flower rain + curtain
+     ========================================================== */
+  const landing = $("#gift-landing");
+  const giftBtn = $("#gift-box-btn");
+  const bloomField = $("#bloom-field");
+  const page2 = $("#page2");
+
+  document.body.style.overflow = "hidden";
+
+  let flowerId = 0;
+
+  function spawnFlower(o) {
+    const img = document.createElement("img");
+    img.src = FLOWERS[flowerId++ % FLOWERS.length];
+    img.alt = "";
+    img.className = "bloom-flower in";
+    img.decoding = "async";
+    img.draggable = false;
+    img.style.width = o.size + "px";
+    img.style.height = o.size + "px";
+    img.style.setProperty("--fx", o.x - o.size / 2 + "px");
+    img.style.setProperty("--fy", o.y - o.size / 2 + "px");
+    img.style.setProperty("--fall", o.fall.toFixed(0) + "px");
+    img.style.setProperty("--sway1", o.sway1.toFixed(1) + "px");
+    img.style.setProperty("--sway2", o.sway2.toFixed(1) + "px");
+    img.style.setProperty("--rot-start", o.startRot.toFixed(1) + "deg");
+    img.style.setProperty("--rot-end", o.restRot.toFixed(1) + "deg");
+    img.style.setProperty("--ldelay", o.launchDelay.toFixed(2) + "s");
+    img.style.setProperty("--rdur", o.rdur.toFixed(2) + "s");
+    img.style.setProperty("--dur", o.floatDur.toFixed(2) + "s");
+    img.style.setProperty("--fdelay", o.floatDelay.toFixed(2) + "s");
+    img.dataset.x = o.x;
+    bloomField.appendChild(img);
+  }
+
+  function startGiftOpen() {
+    if (landing.classList.contains("state-bloom")) return;
+    landing.classList.add("state-bloom");
+    playMusic();
+    SFX.pop();
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const isMobile = Math.min(w, h) < 640;
+    const desiredCount = isMobile ? 200 : 380;
+    const hardCap = isMobile ? 260 : 520;
+    const rainWindow = isMobile ? 2200 : 2800;
+    const speedMin = isMobile ? 210 : 240;
+    const speedRange = isMobile ? 90 : 130;
+
+    let spacing = Math.sqrt((w * h) / desiredCount);
+    spacing = Math.max(18, Math.min(72, spacing));
+
+    const baseSize = isMobile ? 88 : 128;
+    const sizeVar = isMobile ? 46 : 68;
+
+    let cells = [];
+    for (let gy = -spacing; gy < h + spacing; gy += spacing) {
+      for (let gx = -spacing; gx < w + spacing; gx += spacing) {
+        cells.push({
+          x: gx + (Math.random() - 0.5) * spacing * 0.85,
+          y: gy + (Math.random() - 0.5) * spacing * 0.85,
+        });
+      }
+    }
+    if (cells.length > hardCap) {
+      const stride = Math.ceil(cells.length / hardCap);
+      cells = cells.filter((_, i) => i % stride === 0);
+    }
+
+    let maxFinish = 0;
+    cells.forEach((c) => {
+      const size = baseSize + Math.random() * sizeVar;
+      const restRot = Math.random() * 32 - 16;
+      const startRot = (Math.random() < 0.5 ? -1 : 1) * (28 + Math.random() * 35);
+      const fall = c.y + size + 90 + Math.random() * 260;
+      const speed = speedMin + Math.random() * speedRange;
+      const rdur = fall / speed;
+      const launchDelay = Math.random() * (rainWindow / 1000);
+      const finish = launchDelay + rdur;
+      if (finish > maxFinish) maxFinish = finish;
+      const sway1 = (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 32);
+      const sway2 = -sway1 * (0.5 + Math.random() * 0.35);
+
+      spawnFlower({
+        x: c.x, y: c.y, size, fall, rdur, launchDelay,
+        sway1, sway2, restRot, startRot,
+        floatDur: 3 + Math.random() * 4,
+        floatDelay: finish + Math.random() * 1.5,
+      });
+    });
+
+    setTimeout(openCurtain, maxFinish * 1000 + 550);
+  }
+
+  function openCurtain() {
+    landing.classList.remove("state-bloom");
+    landing.classList.add("state-curtain");
+
+    const w = window.innerWidth;
+    const cx = w / 2;
+    const shiftX = w / 2 + 260;
+    const maxDx = Math.max(cx, w - cx) + 200;
+
+    const flowers = $$(".bloom-flower", bloomField);
+    flowers.forEach((el) => {
+      const x = parseFloat(el.dataset.x);
+      const dir = x < cx ? -1 : 1;
+      const dx = Math.abs(x - cx);
+      const edgeFactor = Math.min(1, dx / maxDx);
+      el.style.setProperty("--cx", dir * shiftX + "px");
+      el.style.setProperty("--cy", Math.random() * 50 - 25 + "px");
+      el.style.setProperty("--cdelay", ((1 - edgeFactor) * 0.16).toFixed(2) + "s");
+      el.classList.remove("in");
+    });
+
+    void bloomField.offsetWidth;
+    flowers.forEach((el) => el.classList.add("curtain-open"));
+
+    setTimeout(goToPage2, 1650);
+  }
+
+  function goToPage2() {
+    landing.classList.add("opened");
+    document.body.style.overflow = "";
+    page2.classList.add("visible");
+    initPage2();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  giftBtn.addEventListener("click", startGiftOpen);
+
+  /* ==========================================================
+     PAGE 2 INIT — rose spring + scroll reveals
+     ========================================================== */
+  let page2Init = false;
+  function initPage2() {
+    if (page2Init) return;
+    page2Init = true;
+
+    setTimeout(() => $("#rose-deco").classList.add("spring"), 400);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("in");
+            io.unobserve(e.target);
+          }
+        });
+      },
+      { threshold: 0.25 }
+    );
+    $$(".reveal").forEach((el) => io.observe(el));
+  }
+
+  /* ==========================================================
+     3. BIRTHDAY CAKE — 19 candles
+     ========================================================== */
+  const candlesG = $("#candles");
+  const smokeG = $("#smoke");
+  const blowBtn = $("#blow-btn");
+  const bdayReveal = $("#bday-reveal");
+  const cakeSvg = $("#cake-svg");
+
+  const CANDLE_COLORS = ["#800000", "#a0522d", "#2a5a3a", "#c43850", "#8a6018", "#6b1f3a"];
+  const COUNT = parseInt(AGE, 10);
+
+  (function buildCandles() {
+    const startX = 104;
+    const endX = 216;
+    const gap = (endX - startX) / (COUNT - 1);
+    const baseY = 148;
+    const NS = "http://www.w3.org/2000/svg";
+
+    for (let i = 0; i < COUNT; i++) {
+      const x = startX + gap * i;
+      const h = 24 + (i % 2) * 5;
+      const col = CANDLE_COLORS[i % CANDLE_COLORS.length];
+
+      const g = document.createElementNS(NS, "g");
+      g.setAttribute("class", "candle");
+      g.style.animationDelay = (i * 0.11).toFixed(2) + "s";
+
+      const body = document.createElementNS(NS, "rect");
+      body.setAttribute("x", (x - 2).toFixed(1));
+      body.setAttribute("y", baseY - h);
+      body.setAttribute("width", "4");
+      body.setAttribute("height", h);
+      body.setAttribute("rx", "2");
+      body.setAttribute("fill", col);
+      g.appendChild(body);
+
+      const stripe = document.createElementNS(NS, "rect");
+      stripe.setAttribute("x", (x - 2).toFixed(1));
+      stripe.setAttribute("y", baseY - h + 4);
+      stripe.setAttribute("width", "4");
+      stripe.setAttribute("height", "4");
+      stripe.setAttribute("fill", "#fdf5e8");
+      stripe.setAttribute("opacity", ".85");
+      g.appendChild(stripe);
+
+      const glow = document.createElementNS(NS, "circle");
+      glow.setAttribute("cx", x.toFixed(1));
+      glow.setAttribute("cy", baseY - h - 5);
+      glow.setAttribute("r", "7");
+      glow.setAttribute("fill", "#ffe082");
+      glow.setAttribute("class", "flame-glow");
+      glow.style.animationDelay = (i * 0.07).toFixed(2) + "s";
+      g.appendChild(glow);
+
+      const flame = document.createElementNS(NS, "path");
+      const fy = baseY - h;
+      flame.setAttribute(
+        "d",
+        `M ${x} ${fy - 12} c 3.4 3.4 4.6 6 4.6 8.2 a 4.6 4.6 0 0 1 -9.2 0 c 0 -2.2 1.2 -4.8 4.6 -8.2 z`
+      );
+      flame.setAttribute("fill", "url(#flameGrad)");
+      flame.setAttribute("class", "flame");
+      flame.style.animationDelay = (i * 0.05).toFixed(2) + "s";
+      g.appendChild(flame);
+      candlesG.appendChild(g);
+
+      const sm = document.createElementNS(NS, "circle");
+      sm.setAttribute("cx", x.toFixed(1));
+      sm.setAttribute("cy", (baseY - h - 6).toFixed(1));
+      sm.setAttribute("r", "4");
+      sm.setAttribute("fill", "#b8a898");
+      sm.setAttribute("opacity", "0");
+      sm.style.transition = `opacity .5s ease ${(i * 0.03).toFixed(2)}s, transform 1.6s ease ${(i * 0.03).toFixed(2)}s`;
+      smokeG.appendChild(sm);
+    }
+  })();
+
+  let blown = false;
+  blowBtn.addEventListener("click", () => {
+    if (blown) return;
+    blown = true;
+
+    SFX.blow();
+    candlesG.classList.add("out");
+    cakeSvg.classList.add("blown");
+
+    $$("#smoke circle").forEach((c) => {
+      c.setAttribute("opacity", "0.55");
+      c.style.transform = "translateY(-34px) scale(1.9)";
+      setTimeout(() => c.setAttribute("opacity", "0"), 1500);
+    });
+
+    blowBtn.classList.add("gone");
+
+    setTimeout(() => {
+      SFX.applause(2.6);
+      Confetti.burst(innerWidth / 2, innerHeight * 0.3, 170, 1.2);
+      Confetti.rain(4200);
+      bdayReveal.classList.add("show");
+      bdayReveal.setAttribute("aria-hidden", "false");
+      setTimeout(() => bdayReveal.scrollIntoView({ behavior: "smooth", block: "center" }), 250);
+    }, 750);
+  });
+
+  /* ==========================================================
+     4. PASSKEY
+     ========================================================== */
+  const lockBtn = $("#lock-btn");
+  const overlay = $("#passkey-overlay");
+  const pkClose = $("#pk-close");
+  const dotsWrap = $("#pk-dots");
+  const dots = $$(".pk-dot", dotsWrap);
+  const lines = $$(".pk-line", dotsWrap);
+  const errMsg = $("#pk-error-msg");
+  const keypad = $("#pk-keypad");
+  const pkTitle = $("#pk-title");
+  const pkParticles = $("#pk-particles");
+
+  let entry = "";
+  let busy = false;
+
+  function buildParticles() {
+    pkParticles.innerHTML = "";
+    for (let i = 0; i < 24; i++) {
+      const p = document.createElement("div");
+      p.className = "pk-particle";
+      const size = 1.5 + Math.random() * 3;
+      p.style.left = Math.random() * 100 + "%";
+      p.style.top = Math.random() * 100 + "%";
+      p.style.width = size + "px";
+      p.style.height = size + "px";
+      p.style.opacity = 0.12 + Math.random() * 0.3;
+      p.style.animationDuration = 5 + Math.random() * 7 + "s";
+      p.style.animationDelay = Math.random() * -10 + "s";
+      pkParticles.appendChild(p);
+    }
+  }
+
+  function renderDots() {
+    dots.forEach((d, i) => d.classList.toggle("filled", i < entry.length));
+    lines.forEach((l, i) => l.classList.toggle("on", i + 1 <= entry.length));
+  }
+
+  function openOverlay() {
+    entry = "";
+    busy = false;
+    overlay.classList.remove("error", "success");
+    pkTitle.textContent = "Enter Passkey";
+    errMsg.classList.remove("show");
+    buildParticles();
+    renderDots();
+    overlay.hidden = false;
+    requestAnimationFrame(() => overlay.classList.add("shown"));
+    document.body.style.overflow = "hidden";
+    SFX.pop();
+  }
+
+  function closeOverlay() {
+    overlay.classList.remove("shown", "error", "success");
+    document.body.style.overflow = "";
+    setTimeout(() => (overlay.hidden = true), 450);
+  }
+
+  lockBtn.addEventListener("click", openOverlay);
+  pkClose.addEventListener("click", closeOverlay);
+
+  function press(key) {
+    if (busy) return;
+    if (key === "del") {
+      entry = entry.slice(0, -1);
+      renderDots();
+      SFX.pop();
+      return;
+    }
+    if (entry.length >= 4) return;
+    entry += key;
+    renderDots();
+    SFX.pop();
+    if (entry.length === 4) {
+      busy = true;
+      if (entry === PASSKEY) setTimeout(unlock, 220);
+      else setTimeout(fail, 220);
+    }
+  }
+
+  keypad.addEventListener("click", (e) => {
+    const k = e.target.closest(".pk-key");
+    if (k && k.dataset.key) press(k.dataset.key);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (overlay.hidden) return;
+    if (e.key >= "0" && e.key <= "9") press(e.key);
+    if (e.key === "Backspace") press("del");
+    if (e.key === "Escape") closeOverlay();
+  });
+
+  function fail() {
+    overlay.classList.add("error");
+    dotsWrap.classList.add("shake", "error");
+    errMsg.classList.add("show");
+    SFX.error();
+    setTimeout(() => {
+      dotsWrap.classList.remove("shake", "error");
+      overlay.classList.remove("error");
+      errMsg.classList.remove("show");
+      entry = "";
+      renderDots();
+      busy = false;
+    }, 900);
+  }
+
+  let savedScrollY = 0;
+  let unlocked = false;
+
+  function unlock() {
+    unlocked = true;
+    overlay.classList.add("success");
+    pkTitle.textContent = "Unlocked";
+    SFX.chime();
+    Confetti.burst(innerWidth / 2, innerHeight * 0.4, 150, 1.1);
+
+    $("#lock-hint").hidden = true;
+    $("#lock-unlocked-msg").hidden = false;
+
+    const flash = document.createElement("div");
+    flash.className = "pk-success";
+    flash.textContent = "✓ Unlocked";
+    document.body.appendChild(flash);
+    requestAnimationFrame(() => flash.classList.add("show"));
+
+    setTimeout(() => {
+      closeOverlay();
+      savedScrollY = window.scrollY;
+      page2.classList.remove("visible");
+      const p3 = $("#page3");
+      p3.hidden = false;
+      requestAnimationFrame(() => p3.classList.add("shown"));
+      window.scrollTo(0, 0);
+      revealLockedContent();
+      Confetti.rain(3200);
+    }, 1000);
+
+    setTimeout(() => {
+      flash.classList.remove("show");
+      setTimeout(() => flash.remove(), 600);
+    }, 1600);
+  }
+
+  $("#page3-back").addEventListener("click", () => {
+    const p3 = $("#page3");
+    p3.classList.remove("shown");
+    setTimeout(() => {
+      p3.hidden = true;
+      page2.classList.add("visible");
+      window.scrollTo(0, savedScrollY);
+      unlocked = false;
+      $("#lock-hint").hidden = false;
+      $("#lock-unlocked-msg").hidden = true;
+    }, 400);
+  });
+
+  /* ==========================================================
+     5. SURPRISE — polaroids + letter + footer
+     ========================================================== */
+  const PHOTOS = [
+    { e: "🌸", t: "your smile", bg: "linear-gradient(150deg,#f6d7c8,#e8a58c)" },
+    { e: "🦋", t: "your grace", bg: "linear-gradient(150deg,#f7e7c0,#e6c489)" },
+    { e: "🌷", t: "your heart", bg: "linear-gradient(150deg,#dcebd6,#a9c9a0)" },
+    { e: "✨", t: "your light", bg: "linear-gradient(150deg,#efe3d2,#cbb896)" },
+    { e: "🌙", t: "our talks", bg: "linear-gradient(150deg,#e6dcc9,#b9a781)" },
+    { e: "🌹", t: "us always", bg: "linear-gradient(150deg,#f3d3d3,#cf8f8f)" },
+    { e: "🍃", t: "your calm", bg: "linear-gradient(150deg,#e2ead9,#b2c3a4)" },
+    { e: "🎀", t: "your laugh", bg: "linear-gradient(150deg,#f7e2d5,#dfb39a)" },
+    { e: "🌼", t: "our days", bg: "linear-gradient(150deg,#f9eed0,#e3cf94)" },
+    { e: "💗", t: "you & me", bg: "linear-gradient(150deg,#f4d6d6,#d29797)" },
+  ];
+  const TILTS = [-5, 4, -3, 6, -6, 3, -4, 5, -3, 4];
+  const SIZES = ["lg", "sm", "md", "lg", "sm", "md", "lg", "sm", "md", "lg"];
+
+  const LETTER =
+    `My dearest ${NAME},\n\n` +
+    `Today the whole world celebrates you — but I have been celebrating you since the day I met you.\n\n` +
+    `Nineteen looks beautiful on you. May this year bring you everything your heart has been quietly wishing for: peace in your mornings, laughter in your days, and love that never runs out.\n\n` +
+    `Thank you for being you. Thank you for every smile you gave me when I needed it most.\n\n` +
+    `Happy Birthday, Yusro. I will always love you.\n\n— From, your forever`;
+
+  let built = false;
+  function revealLockedContent() {
+    if (!built) {
+      buildPhotoGrid();
+      buildLetter();
+      built = true;
+    }
+
+    $$(".photo-card").forEach((c, i) => setTimeout(() => c.classList.add("in"), 300 + i * 130));
+
+    // letter word-by-word
+    const words = $$(".letter-card .word");
+    let i = 0;
+    const next = () => {
+      if (i >= words.length) return;
+      words[i++].classList.add("in");
+      setTimeout(next, 70);
+    };
+    setTimeout(next, 700);
+
+    setTimeout(() => {
+      $("#footer-section h2").classList.add("in");
+      $("#footer-section p").classList.add("in");
+    }, 400);
+  }
+
+  function buildPhotoGrid() {
+    const grid = $("#photo-grid");
+    PHOTOS.forEach((p, n) => {
+      const card = document.createElement("div");
+      card.className = "photo-card size-" + SIZES[n % SIZES.length];
+      card.style.setProperty("--rot", TILTS[n % TILTS.length] + "deg");
+      const ph = document.createElement("div");
+      ph.className = "ph";
+      ph.style.background = p.bg;
+      ph.innerHTML = `${p.e}<span>${p.t}</span>`;
+      card.appendChild(ph);
+      grid.appendChild(card);
+    });
+  }
+
+  function buildLetter() {
+    const wrap = $("#letter-words");
+    wrap.innerHTML = "";
+    LETTER.split(/\n{2,}/).forEach((para, pi) => {
+      if (pi) wrap.appendChild(document.createElement("br"));
+      if (pi) wrap.appendChild(document.createElement("br"));
+      para.trim().split(/\s+/).forEach((w) => {
+        const span = document.createElement("span");
+        span.className = "word";
+        span.textContent = w;
+        wrap.appendChild(span);
+        wrap.appendChild(document.createTextNode(" "));
+      });
+    });
+  }
+
+  /* keep music in sync with tab visibility */
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) music.pause();
+    else if (page2.classList.contains("visible") || unlocked) playMusic();
+  });
+})();

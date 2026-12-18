@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f8f0dc" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&family=Dancing+Script:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+
+    <title>For You, Yusro | Happy Birthday</title>
+    <meta name="description" content="A birthday surprise for Yusro — tap, blow the candles, unlock the gift." />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  </head>
+
+  <body>
+    <!-- ============ LOADING ============ -->
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="wreath-wrap">
+        <div class="wreath">
+          <span class="wreath-item" style="--i: 0"><img src="assets/flowers/flower-1.png" alt="" /></span>
+          <span class="wreath-item" style="--i: 1"><img src="assets/flowers/flower-1.png" alt="" /></span>
+          <span class="wreath-item" style="--i: 2"><img src="assets/flowers/flower-2.png" alt="" /></span>
+          <span class="wreath-item" style="--i: 3"><img src="assets/flowers/flower-2.png" alt="" /></span>
+          <span class="wreath-item" style="--i: 4"><img src="assets/flowers/flower-3.png" alt="" /></span>
+          <span class="wreath-item" style="--i: 5"><img src="assets/flowers/flower-3.png" alt="" /></span>
+          <span class="wreath-item" style="--i: 6"><img src="assets/flowers/flower-2.png" alt="" /></span>
+          <span class="wreath-item" style="--i: 7"><img src="assets/flowers/flower-1.png" alt="" /></span>
+        </div>
+      </div>
+      <p class="loading-text">Loading</p>
+    </div>
+
+    <!-- ============ 1. GIFT ============ -->
+    <div id="gift-landing" class="gift-landing">
+      <div class="gift-fade-veil" aria-hidden="true"></div>
+      <div class="gift-stage">
+        <div class="gift-click-wrap">
+          <button id="gift-box-btn" class="gift-box-btn" aria-label="Open your gift">
+            <img src="assets/giftbox.png" alt="" width="320" height="320" draggable="false" />
+          </button>
+          <p class="gift-caption">For you, my Yusro.</p>
+          <p class="gift-hint">(tap to open)</p>
+        </div>
+        <div id="bloom-field" class="bloom-field" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <!-- ============ 2. HERO + POEM + 3. CAKE + 4. LOCK ============ -->
+    <div id="page2" class="page2">
+      <div class="page2-tint" aria-hidden="true"></div>
+
+      <div class="page2-content">
+        <!-- HERO -->
+        <section class="hero">
+          <div id="rose-deco" class="rose-deco">
+            <img src="assets/photos/rose.png" alt="" draggable="false" />
+          </div>
+
+          <p class="hero-kicker">Happy Birthday</p>
+          <h1>From me to you.</h1>
+          <p class="sub">This is how much I love you.</p>
+
+          <div class="centre-wrap">
+            <img src="assets/photos/centre.png" alt="Us" draggable="false" />
+            <p class="photo-caption">Yusro &amp; me</p>
+          </div>
+
+          <div class="flourish" aria-hidden="true">
+            <span class="sm">&#10022;</span>
+            <span class="heart">&#9825;</span>
+            <span class="sm">&#10022;</span>
+          </div>
+        </section>
+
+        <!-- POEM -->
+        <section class="smile-section">
+          <div id="smile-card" class="smile-card reveal">
+            <span class="deco d1" aria-hidden="true">&#9829;</span>
+            <span class="deco d2" aria-hidden="true">&#10048;</span>
+            <span class="deco d3" aria-hidden="true">&#9829;</span>
+            <span class="deco d4" aria-hidden="true">&#10023;</span>
+            <p>
+              In your <span class="hl-smile">smile</span>, I found my <span class="hl-peace">peace</span>.<br />
+              In your <span class="hl-love">love</span>, I found my <span class="hl-home">home</span>.
+            </p>
+          </div>
+        </section>
+
+        <!-- 3. BIRTHDAY CAKE -->
+        <section id="cake-section" class="cake-section">
+          <h2 class="cake-title">Make a wish, Yusro</h2>
+          <p class="cake-sub">blow out the candles</p>
+
+          <div class="cake-stage reveal">
+            <svg id="cake-svg" class="cake-svg" viewBox="34 96 252 200" aria-label="Birthday cake with 19 candles">
+              <defs>
+                <linearGradient id="plateGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#fffaf0" />
+                  <stop offset="50%" stop-color="#f7e5c0" />
+                  <stop offset="100%" stop-color="#fffaf0" />
+                </linearGradient>
+                <linearGradient id="tier1" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fdf5e8" />
+                  <stop offset="100%" stop-color="#f3ddb8" />
+                </linearGradient>
+                <linearGradient id="tier2" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fffdf8" />
+                  <stop offset="100%" stop-color="#fbf0dc" />
+                </linearGradient>
+                <radialGradient id="flameGrad" cx="50%" cy="65%" r="55%">
+                  <stop offset="0%" stop-color="#fff9c4" />
+                  <stop offset="55%" stop-color="#ffd54f" />
+                  <stop offset="100%" stop-color="#e07b2a" />
+                </radialGradient>
+              </defs>
+
+              <!-- plate -->
+              <ellipse cx="160" cy="268" rx="126" ry="18" fill="url(#plateGrad)" />
+              <ellipse cx="160" cy="264" rx="126" ry="16" fill="#fffaf0" opacity=".95" />
+
+              <!-- bottom tier -->
+              <rect x="58" y="196" width="204" height="62" rx="12" fill="url(#tier1)" />
+              <path d="M58 206c14 12 28 0 42 10s28 2 42 10 28-2 42 8 28 0 42 10 28-4 36-6v-32H58z" fill="#fffdf8" />
+              <g fill="#800000" opacity=".55">
+                <circle cx="86" cy="236" r="4" /><circle cx="118" cy="244" r="4" />
+                <circle cx="152" cy="234" r="4" /><circle cx="188" cy="245" r="4" />
+                <circle cx="222" cy="235" r="4" />
+              </g>
+
+              <!-- top tier -->
+              <rect x="92" y="146" width="136" height="54" rx="12" fill="url(#tier2)" />
+              <path d="M92 156c12 10 24 0 36 9s24 2 36 10 24-2 36 8 24 2 28 3v-30H92z" fill="#ffffff" />
+              <g fill="#a0522d" opacity=".55">
+                <circle cx="118" cy="180" r="3.5" /><circle cx="152" cy="188" r="3.5" />
+                <circle cx="188" cy="179" r="3.5" />
+              </g>
+
+              <!-- cherries -->
+              <circle cx="112" cy="150" r="7" fill="#800000" />
+              <circle cx="208" cy="150" r="7" fill="#800000" />
+
+              <g id="candles" class="candles"></g>
+              <g id="smoke" class="smoke" opacity="0"></g>
+            </svg>
+
+            <button id="blow-btn" class="blow-btn" aria-label="Blow out the candles">
+              <span class="blow-icon">&#128168;</span>
+              <span class="blow-text">tap to blow</span>
+            </button>
+          </div>
+
+          <div id="bday-reveal" class="bday-reveal" aria-hidden="true">
+            <p class="bday-happy">Happy Birthday</p>
+            <p class="bday-name">Yusro</p>
+            <div class="bday-age-wrap"><span class="bday-age">19</span></div>
+            <p class="bday-wish">May all your wishes come true</p>
+          </div>
+        </section>
+
+        <!-- 4. LOCK GATE -->
+        <div class="lock-gate-zone">
+          <div class="lock-gate-sticky">
+            <button id="lock-btn" class="lock-btn" aria-label="Tap to unlock">
+              <img src="assets/photos/locked.png" alt="" draggable="false" />
+            </button>
+            <p id="lock-hint" class="lock-hint">tap to open</p>
+            <p id="lock-unlocked-msg" class="lock-unlocked-msg" hidden>&#10003; Unlocked</p>
+          </div>
+        </div>
+        <div class="lock-gate-buffer" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <!-- ============ 5. SURPRISE ============ -->
+    <div id="page3" class="page3" hidden>
+      <button id="page3-back" class="page3-back" aria-label="Back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+        <span>Back</span>
+      </button>
+
+      <div class="page3-content">
+        <section id="photo-grid-section" class="photo-grid-section">
+          <h2 class="grid-title">Our little moments</h2>
+          <div id="photo-grid" class="photo-grid"></div>
+        </section>
+
+        <section id="letter-section" class="letter-section">
+          <div class="letter-card">
+            <p id="letter-words"></p>
+          </div>
+        </section>
+
+        <div class="heart-divider" aria-hidden="true"><span>&#9825;</span></div>
+
+        <section id="footer-section" class="footer-section">
+          <h2>I will always love you</h2>
+          <p>From, your forever</p>
+          <p class="footer-bday">Happy 19th, Yusro</p>
+        </section>
+      </div>
+    </div>
+
+    <!-- ============ PASSKEY OVERLAY ============ -->
+    <div id="passkey-overlay" class="passkey-overlay" hidden>
+      <div class="pk-orb" aria-hidden="true"></div>
+      <div id="pk-particles" class="pk-particles" aria-hidden="true"></div>
+
+      <button id="pk-close" class="pk-close" aria-label="Close">&#10005;</button>
+
+      <div class="pk-lock-wrap">
+        <div class="pk-ring1"></div>
+        <div class="pk-ring2"></div>
+        <img src="assets/photos/locked.png" alt="" draggable="false" />
+      </div>
+
+      <p id="pk-title" class="pk-title">Enter Passkey</p>
+
+      <div id="pk-dots" class="pk-dots">
+        <span class="pk-dot"></span><span class="pk-line"></span>
+        <span class="pk-dot"></span><span class="pk-line"></span>
+        <span class="pk-dot"></span><span class="pk-line"></span>
+        <span class="pk-dot"></span>
+      </div>
+
+      <p id="pk-error-msg" class="pk-error-msg">wrong passkey, try again</p>
+
+      <div id="pk-keypad" class="pk-keypad">
+        <button type="button" class="pk-key" data-key="1">1</button>
+        <button type="button" class="pk-key" data-key="2">2</button>
+        <button type="button" class="pk-key" data-key="3">3</button>
+        <button type="button" class="pk-key" data-key="4">4</button>
+        <button type="button" class="pk-key" data-key="5">5</button>
+        <button type="button" class="pk-key" data-key="6">6</button>
+        <button type="button" class="pk-key" data-key="7">7</button>
+        <button type="button" class="pk-key" data-key="8">8</button>
+        <button type="button" class="pk-key" data-key="9">9</button>
+        <div class="pk-key pk-empty"></div>
+        <button type="button" class="pk-key" data-key="0">0</button>
+        <button type="button" class="pk-key pk-del" data-key="del">Clear</button>
+      </div>
+    </div>
+
+    <canvas id="confetti" class="confetti-canvas" aria-hidden="true"></canvas>
+
+    <audio id="bg-music" src="assets/music.mp3" loop preload="auto"></audio>
+
+    <script src="js/app.js"></script>
+  </body>
+</html>
