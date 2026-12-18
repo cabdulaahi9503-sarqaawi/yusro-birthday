@@ -135,7 +135,34 @@
       tone(1320, t + 0.05, 0.14, "sine", 0.1);
     }
 
-    return { ensure, applause, blow, chime, error, pop };
+    function slice() {
+      if (!ensure()) return;
+      const t = ctx.currentTime;
+      const dur = 0.35;
+      const rate = ctx.sampleRate;
+      const buf = ctx.createBuffer(1, Math.floor(rate * dur), rate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) {
+        const p = i / d.length;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - p, 1.4) * (p < 0.12 ? p / 0.12 : 1);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(4200, t);
+      bp.frequency.exponentialRampToValueAtTime(900, t + dur);
+      bp.Q.value = 1.1;
+      const g = ctx.createGain();
+      g.gain.value = 0.5;
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(master);
+      src.start();
+      tone(520, t + 0.02, 0.16, "triangle", 0.12);
+    }
+
+    return { ensure, applause, blow, chime, error, pop, slice };
   })();
 
   /* ==========================================================
@@ -149,14 +176,15 @@
     const COLORS = ["#800000", "#c43850", "#ffd54f", "#ffffff", "#a0522d", "#2a5a3a", "#e8737a"];
 
     function resize() {
-      cv.width = innerWidth * devicePixelRatio;
-      cv.height = innerHeight * devicePixelRatio;
-      cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      cv.width = innerWidth * dpr;
+      cv.height = innerHeight * dpr;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     addEventListener("resize", resize);
     resize();
 
-    function burst(x = innerWidth / 2, y = innerHeight * 0.35, count = 140, spread = 1) {
+    function burst(x = innerWidth / 2, y = innerHeight * 0.35, count = 100, spread = 1) {
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = (2 + Math.random() * 8) * spread;
@@ -178,7 +206,7 @@
     function rain(dur = 3200) {
       const end = Date.now() + dur;
       const id = setInterval(() => {
-        for (let i = 0; i < 14; i++) {
+        for (let i = 0; i < 8; i++) {
           parts.push({
             x: Math.random() * innerWidth,
             y: -20,
@@ -240,6 +268,13 @@
   function playMusic() {
     music.play().catch(() => {});
   }
+  // warm the music up in the background AFTER first paint (fast initial load)
+  window.addEventListener("load", () =>
+    setTimeout(() => {
+      music.preload = "auto";
+      music.load();
+    }, 1200)
+  );
 
   /* ==========================================================
      1. GIFT — flower rain + curtain
@@ -286,10 +321,10 @@
     const w = window.innerWidth;
     const h = window.innerHeight;
     const isMobile = Math.min(w, h) < 640;
-    const desiredCount = isMobile ? 200 : 380;
-    const hardCap = isMobile ? 260 : 520;
-    const rainWindow = isMobile ? 2200 : 2800;
-    const speedMin = isMobile ? 210 : 240;
+    const desiredCount = isMobile ? 90 : 160;
+    const hardCap = isMobile ? 120 : 210;
+    const rainWindow = isMobile ? 2000 : 2500;
+    const speedMin = isMobile ? 230 : 270;
     const speedRange = isMobile ? 90 : 130;
 
     let spacing = Math.sqrt((w * h) / desiredCount);
@@ -477,7 +512,7 @@
   })();
 
   let blown = false;
-  blowBtn.addEventListener("click", () => {
+  function blowCandles() {
     if (blown) return;
     blown = true;
 
@@ -495,12 +530,65 @@
 
     setTimeout(() => {
       SFX.applause(2.6);
-      Confetti.burst(innerWidth / 2, innerHeight * 0.3, 170, 1.2);
+      Confetti.burst(innerWidth / 2, innerHeight * 0.3, 120, 1.2);
       Confetti.rain(4200);
       bdayReveal.classList.add("show");
       bdayReveal.setAttribute("aria-hidden", "false");
       setTimeout(() => bdayReveal.scrollIntoView({ behavior: "smooth", block: "center" }), 250);
+      // offer the cake cut
+      cutBtn.hidden = false;
     }, 750);
+  }
+  blowBtn.addEventListener("click", blowCandles);
+
+  /* ---- CAKE CUT (button + tap/click on cake) ---- */
+  const cutBtn = $("#cut-btn");
+  const knife = $("#knife");
+  const cakeHalves = $("#cake-halves");
+  const cutMsg = $("#cut-msg");
+  const cakeStage = $(".cake-stage");
+  let cutDone = false;
+
+  function buildHalves() {
+    if (cakeHalves.children.length) return;
+    ["half-l", "half-r"].forEach((cls) => {
+      const wrap = document.createElement("div");
+      wrap.className = "cake-half " + cls;
+      const clone = cakeSvg.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+      clone.style.visibility = "visible";
+      wrap.appendChild(clone);
+      cakeHalves.appendChild(wrap);
+    });
+  }
+
+  function cutCake() {
+    if (cutDone || !blown) return;
+    cutDone = true;
+
+    buildHalves();
+    cakeSvg.style.visibility = "hidden";
+    cakeHalves.classList.add("active");
+    cutBtn.hidden = true;
+    SFX.slice();
+    knife.classList.add("slash");
+
+    setTimeout(() => cakeHalves.classList.add("split"), 340);
+
+    setTimeout(() => {
+      SFX.pop();
+      Confetti.burst(innerWidth / 2, innerHeight * 0.42, 70, 0.8);
+      cutMsg.hidden = false;
+      cutMsg.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 1150);
+  }
+
+  cutBtn.addEventListener("click", cutCake);
+  cakeStage.addEventListener("click", (e) => {
+    if (e.target.closest("#cut-btn") || e.target.closest("#blow-btn")) return;
+    if (blown) cutCake();
+    else blowCandles();
   });
 
   /* ==========================================================
@@ -665,26 +753,26 @@
      5. SURPRISE — polaroids + letter + footer
      ========================================================== */
   const PHOTOS = [
-    { e: "🌸", t: "your smile", bg: "linear-gradient(150deg,#f6d7c8,#e8a58c)" },
-    { e: "🦋", t: "your grace", bg: "linear-gradient(150deg,#f7e7c0,#e6c489)" },
-    { e: "🌷", t: "your heart", bg: "linear-gradient(150deg,#dcebd6,#a9c9a0)" },
-    { e: "✨", t: "your light", bg: "linear-gradient(150deg,#efe3d2,#cbb896)" },
-    { e: "🌙", t: "our talks", bg: "linear-gradient(150deg,#e6dcc9,#b9a781)" },
-    { e: "🌹", t: "us always", bg: "linear-gradient(150deg,#f3d3d3,#cf8f8f)" },
-    { e: "🍃", t: "your calm", bg: "linear-gradient(150deg,#e2ead9,#b2c3a4)" },
-    { e: "🎀", t: "your laugh", bg: "linear-gradient(150deg,#f7e2d5,#dfb39a)" },
-    { e: "🌼", t: "our days", bg: "linear-gradient(150deg,#f9eed0,#e3cf94)" },
-    { e: "💗", t: "you & me", bg: "linear-gradient(150deg,#f4d6d6,#d29797)" },
+    { e: "🎂", t: "your special day", bg: "linear-gradient(150deg,#f6d7c8,#e8a58c)" },
+    { e: "🎈", t: "turning 19", bg: "linear-gradient(150deg,#f7e7c0,#e6c489)" },
+    { e: "🌷", t: "new beginnings", bg: "linear-gradient(150deg,#dcebd6,#a9c9a0)" },
+    { e: "✨", t: "bright ahead", bg: "linear-gradient(150deg,#efe3d2,#cbb896)" },
+    { e: "🌙", t: "sweet dreams", bg: "linear-gradient(150deg,#e6dcc9,#b9a781)" },
+    { e: "🌹", t: "blooming year", bg: "linear-gradient(150deg,#f3d3d3,#cf8f8f)" },
+    { e: "🍃", t: "peace & calm", bg: "linear-gradient(150deg,#e2ead9,#b2c3a4)" },
+    { e: "🎀", t: "big smiles", bg: "linear-gradient(150deg,#f7e2d5,#dfb39a)" },
+    { e: "🌼", t: "joyful days", bg: "linear-gradient(150deg,#f9eed0,#e3cf94)" },
+    { e: "💗", t: "wishes come true", bg: "linear-gradient(150deg,#f4d6d6,#d29797)" },
   ];
   const TILTS = [-5, 4, -3, 6, -6, 3, -4, 5, -3, 4];
   const SIZES = ["lg", "sm", "md", "lg", "sm", "md", "lg", "sm", "md", "lg"];
 
   const LETTER =
-    `My dearest ${NAME},\n\n` +
-    `Today the whole world celebrates you — but I have been celebrating you since the day I met you.\n\n` +
-    `Nineteen looks beautiful on you. May this year bring you everything your heart has been quietly wishing for: peace in your mornings, laughter in your days, and love that never runs out.\n\n` +
-    `Thank you for being you. Thank you for every smile you gave me when I needed it most.\n\n` +
-    `Happy Birthday, Yusro. I will always love you.\n\n— From, your forever`;
+    `Happy Birthday, ${NAME}!\n\n` +
+    `Today the whole world celebrates you — and so do I. Nineteen looks beautiful on you.\n\n` +
+    `May this new year bring you everything your heart has been quietly wishing for: peace in your mornings, laughter in your days, and success in everything you do.\n\n` +
+    `Keep smiling that beautiful smile, keep chasing your dreams, and never forget how special you are.\n\n` +
+    `Enjoy your day to the fullest. Happy 19th Birthday!\n\n— With love, your family`;
 
   let built = false;
   function revealLockedContent() {

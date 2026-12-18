@@ -189,8 +189,6 @@ button { font-family: inherit; cursor: pointer; }
   left: 0;
   top: 0;
   object-fit: contain;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
   transform: translate3d(var(--fx), var(--fy), 0);
   pointer-events: none;
 }
@@ -470,6 +468,98 @@ button { font-family: inherit; cursor: pointer; }
   pointer-events: none;
   transform: translateX(-50%) scale(.8);
 }
+
+/* ---- CAKE CUT ---- */
+.cake-stage { touch-action: manipulation; }
+.knife {
+  position: absolute;
+  left: 50%;
+  top: -8%;
+  width: clamp(24px, 5.5vw, 38px);
+  height: 76%;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+  transform: translate(-50%, -150%) rotate(16deg);
+  background: linear-gradient(90deg, #aeb4bc 0%, #eef1f4 30%, #ffffff 48%, #d7dbe0 62%, #9ba2aa 100%);
+  border-radius: 4px 4px 16px 16px;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .32);
+}
+.knife::before {
+  content: "";
+  position: absolute;
+  top: -15%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 135%;
+  height: 20%;
+  background: linear-gradient(180deg, #6b4a2a, #4a3018);
+  border-radius: 7px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .3);
+}
+.knife.slash { animation: knifeSlash .8s cubic-bezier(.5, 0, .3, 1) forwards; }
+@keyframes knifeSlash {
+  0% { opacity: 0; transform: translate(-50%, -150%) rotate(16deg); }
+  12% { opacity: 1; }
+  70% { opacity: 1; transform: translate(-50%, 55%) rotate(16deg); }
+  100% { opacity: 0; transform: translate(-50%, 105%) rotate(16deg); }
+}
+.cake-halves {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.cake-halves.active { opacity: 1; }
+.cake-half {
+  position: absolute;
+  inset: 0;
+  transition: transform .85s cubic-bezier(.25, .9, .3, 1);
+}
+.cake-half svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cake-half.half-l { clip-path: polygon(0 0, 62% 0, 38% 100%, 0 100%); }
+.cake-half.half-r { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
+.cake-halves.split .half-l { transform: translate(-15px, 7px) rotate(-2deg); }
+.cake-halves.split .half-r { transform: translate(17px, 11px) rotate(2.5deg); }
+
+.cut-btn {
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(128, 0, 0, .3);
+  background: #800000;
+  color: #fdf5e8;
+  padding: 10px 26px;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(128, 0, 0, .35);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: "Caveat", cursive;
+  font-size: clamp(1.1rem, 2.6vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: .04em;
+  z-index: 7;
+  animation: cutIn .55s cubic-bezier(.34, 1.56, .64, 1) both, pulse 1.9s ease-in-out .6s infinite;
+  transition: transform .25s ease;
+}
+.cut-btn:hover { transform: translateX(-50%) translateY(-3px); }
+.cut-btn[hidden] { display: none; }
+@keyframes cutIn {
+  from { opacity: 0; transform: translateX(-50%) scale(.6); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+.cut-msg {
+  font-family: "Caveat", cursive;
+  font-size: clamp(1.3rem, 3.4vw, 1.9rem);
+  font-weight: 600;
+  color: #800000;
+  margin: 1.6rem 0 0;
+  animation: fade-up .7s ease both;
+}
+.cut-msg[hidden] { display: none; }
 
 .bday-reveal {
   max-height: 0;
@@ -1003,6 +1093,12 @@ button { font-family: inherit; cursor: pointer; }
 }
 
 /* ============ SHORT VIEWPORTS (landscape / small windows) ============ */
+@media (max-width: 768px) {
+  /* fixed backgrounds cause scroll jank on low-end phones */
+  .page2, .page3 { background-attachment: scroll; }
+  .blow-btn, .page3-back, .pk-key { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
 @media (max-height: 740px) {
   .passkey-overlay {
     gap: .55rem;
