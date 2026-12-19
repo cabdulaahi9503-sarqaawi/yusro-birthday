@@ -321,17 +321,17 @@
     const w = window.innerWidth;
     const h = window.innerHeight;
     const isMobile = Math.min(w, h) < 640;
-    const desiredCount = isMobile ? 90 : 160;
-    const hardCap = isMobile ? 120 : 210;
+    const desiredCount = isMobile ? 160 : 300;
+    const hardCap = isMobile ? 200 : 360;
     const rainWindow = isMobile ? 2000 : 2500;
     const speedMin = isMobile ? 230 : 270;
     const speedRange = isMobile ? 90 : 130;
 
     let spacing = Math.sqrt((w * h) / desiredCount);
-    spacing = Math.max(18, Math.min(72, spacing));
+    spacing = Math.max(16, Math.min(72, spacing));
 
-    const baseSize = isMobile ? 88 : 128;
-    const sizeVar = isMobile ? 46 : 68;
+    const baseSize = isMobile ? 112 : 160;
+    const sizeVar = isMobile ? 60 : 92;
 
     let cells = [];
     for (let gy = -spacing; gy < h + spacing; gy += spacing) {
