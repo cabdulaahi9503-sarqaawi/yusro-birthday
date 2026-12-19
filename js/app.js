@@ -753,16 +753,16 @@
      5. SURPRISE — polaroids + letter + footer
      ========================================================== */
   const PHOTOS = [
-    { e: "🎂", t: "your special day", bg: "linear-gradient(150deg,#f6d7c8,#e8a58c)" },
-    { e: "🎈", t: "turning 19", bg: "linear-gradient(150deg,#f7e7c0,#e6c489)" },
-    { e: "🌷", t: "new beginnings", bg: "linear-gradient(150deg,#dcebd6,#a9c9a0)" },
-    { e: "✨", t: "bright ahead", bg: "linear-gradient(150deg,#efe3d2,#cbb896)" },
-    { e: "🌙", t: "sweet dreams", bg: "linear-gradient(150deg,#e6dcc9,#b9a781)" },
-    { e: "🌹", t: "blooming year", bg: "linear-gradient(150deg,#f3d3d3,#cf8f8f)" },
-    { e: "🍃", t: "peace & calm", bg: "linear-gradient(150deg,#e2ead9,#b2c3a4)" },
-    { e: "🎀", t: "big smiles", bg: "linear-gradient(150deg,#f7e2d5,#dfb39a)" },
-    { e: "🌼", t: "joyful days", bg: "linear-gradient(150deg,#f9eed0,#e3cf94)" },
-    { e: "💗", t: "wishes come true", bg: "linear-gradient(150deg,#f4d6d6,#d29797)" },
+    { s: "assets/photos/grid/p1.jpg", t: "your special day", bg: "linear-gradient(150deg,#f6d7c8,#e8a58c)" },
+    { s: "assets/photos/grid/p2.jpg", t: "turning 19", bg: "linear-gradient(150deg,#f7e7c0,#e6c489)" },
+    { s: "assets/photos/grid/p3.jpg", t: "new beginnings", bg: "linear-gradient(150deg,#dcebd6,#a9c9a0)" },
+    { s: "assets/photos/grid/p4.jpg", t: "bright ahead", bg: "linear-gradient(150deg,#efe3d2,#cbb896)" },
+    { s: "assets/photos/grid/p5.jpg", t: "sweet dreams", bg: "linear-gradient(150deg,#e6dcc9,#b9a781)" },
+    { s: "assets/photos/grid/p6.jpg", t: "blooming year", bg: "linear-gradient(150deg,#f3d3d3,#cf8f8f)" },
+    { s: "assets/photos/grid/p7.jpg", t: "peace & calm", bg: "linear-gradient(150deg,#e2ead9,#b2c3a4)" },
+    { s: "assets/photos/grid/p8.jpg", t: "big smiles", bg: "linear-gradient(150deg,#f7e2d5,#dfb39a)" },
+    { s: "assets/photos/grid/p9.jpg", t: "joyful days", bg: "linear-gradient(150deg,#f9eed0,#e3cf94)" },
+    { s: "assets/photos/grid/p10.jpg", t: "wishes come true", bg: "linear-gradient(150deg,#f4d6d6,#d29797)" },
   ];
   const TILTS = [-5, 4, -3, 6, -6, 3, -4, 5, -3, 4];
   const SIZES = ["lg", "sm", "md", "lg", "sm", "md", "lg", "sm", "md", "lg"];
@@ -809,7 +809,16 @@
       const ph = document.createElement("div");
       ph.className = "ph";
       ph.style.background = p.bg;
-      ph.innerHTML = `${p.e}<span>${p.t}</span>`;
+      const img = document.createElement("img");
+      img.src = p.s;
+      img.alt = p.t;
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.draggable = false;
+      ph.appendChild(img);
+      const cap = document.createElement("span");
+      cap.textContent = p.t;
+      ph.appendChild(cap);
       card.appendChild(ph);
       grid.appendChild(card);
     });
