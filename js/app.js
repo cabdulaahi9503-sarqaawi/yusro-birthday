@@ -276,14 +276,29 @@
      ========================================================== */
   const music = $("#bg-music");
   music.volume = 0.55;
+  let musicStarted = false;
   function playMusic() {
+    musicStarted = true;
     music.play().catch(() => {});
   }
+  // if playback was ever lost (autoplay block, tab switch, interrupted load), retry on the next gesture
+  ["pointerdown", "keydown", "touchstart"].forEach((ev) =>
+    window.addEventListener(
+      ev,
+      () => {
+        if (musicStarted && music.paused) music.play().catch(() => {});
+      },
+      { passive: true }
+    )
+  );
   // warm the music up in the background AFTER first paint (fast initial load)
+  // — but NEVER call load() once the user already started it (load() stops playback)
   window.addEventListener("load", () =>
     setTimeout(() => {
-      music.preload = "auto";
-      music.load();
+      if (!musicStarted) {
+        music.preload = "auto";
+        music.load();
+      }
     }, 1200)
   );
 
