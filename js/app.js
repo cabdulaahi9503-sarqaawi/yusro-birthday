@@ -564,6 +564,7 @@
       // offer the cake cut
       cutHint.hidden = false;
       syncLayerBox(); // pre-size the piece layer so the first drag measures correctly
+      pieceLayer.classList.add("ready"); // NOW it can receive pointer/touch input
     }, 750);
   }
   blowBtn.addEventListener("click", blowCandles);
@@ -747,35 +748,75 @@
     slashLine.style.transform = "rotate(" + ((Math.atan2(by - ay, bx - ax) * 180) / Math.PI).toFixed(2) + "deg)";
   }
 
-  pieceLayer.addEventListener("pointerdown", (e) => {
+  function beginDrag(cx, cy) {
     if (!blown) return;
     ensureCutting();
-    e.preventDefault();
-    try {
-      pieceLayer.setPointerCapture(e.pointerId);
-    } catch (_) {
-      /* synthetic/legacy pointers: capture is best-effort */
-    }
-    dragFrom = pctOf(e);
+    dragFrom = pctOf({ clientX: cx, clientY: cy });
     slashLine.style.display = "block";
     positionSlash(dragFrom, dragFrom);
-  });
-  pieceLayer.addEventListener("pointermove", (e) => {
+  }
+  function moveDrag(cx, cy) {
     if (!dragFrom) return;
-    positionSlash(dragFrom, pctOf(e));
-  });
-  function endDrag(e) {
+    positionSlash(dragFrom, pctOf({ clientX: cx, clientY: cy }));
+  }
+  function endDrag(cx, cy) {
     if (!dragFrom) return;
     const from = dragFrom;
     dragFrom = null;
     slashLine.style.display = "none";
-    tryCut(from, pctOf(e));
+    tryCut(from, pctOf({ clientX: cx, clientY: cy }));
   }
-  pieceLayer.addEventListener("pointerup", endDrag);
-  pieceLayer.addEventListener("pointercancel", () => {
+  function cancelDrag() {
     dragFrom = null;
     slashLine.style.display = "none";
-  });
+  }
+
+  if (window.PointerEvent) {
+    pieceLayer.addEventListener("pointerdown", (e) => {
+      if (!blown) return;
+      e.preventDefault();
+      try {
+        pieceLayer.setPointerCapture(e.pointerId);
+      } catch (_) {
+        /* synthetic/legacy pointers: capture is best-effort */
+      }
+      beginDrag(e.clientX, e.clientY);
+    });
+    pieceLayer.addEventListener("pointermove", (e) => moveDrag(e.clientX, e.clientY));
+    pieceLayer.addEventListener("pointerup", (e) => endDrag(e.clientX, e.clientY));
+    pieceLayer.addEventListener("pointercancel", cancelDrag);
+  } else {
+    // legacy browsers without PointerEvent: touch + mouse fallback
+    const first = (t) => (t.touches && t.touches[0]) || (t.changedTouches && t.changedTouches[0]) || t;
+    pieceLayer.addEventListener("touchstart", (e) => {
+      if (!blown) return;
+      e.preventDefault();
+      const t = first(e);
+      beginDrag(t.clientX, t.clientY);
+    }, { passive: false });
+    pieceLayer.addEventListener("touchmove", (e) => {
+      if (!dragFrom) return;
+      e.preventDefault();
+      const t = first(e);
+      moveDrag(t.clientX, t.clientY);
+    }, { passive: false });
+    pieceLayer.addEventListener("touchend", (e) => {
+      const t = first(e);
+      endDrag(t.clientX, t.clientY);
+    });
+    pieceLayer.addEventListener("touchcancel", cancelDrag);
+    pieceLayer.addEventListener("mousedown", (e) => {
+      if (!blown) return;
+      e.preventDefault();
+      beginDrag(e.clientX, e.clientY);
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (dragFrom) moveDrag(e.clientX, e.clientY);
+    });
+    window.addEventListener("mouseup", (e) => {
+      if (dragFrom) endDrag(e.clientX, e.clientY);
+    });
+  }
   window.addEventListener("resize", () => {
     if (pieces.length || !cutHint.hidden) syncLayerBox();
   });

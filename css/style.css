@@ -477,9 +477,11 @@ button { font-family: inherit; cursor: pointer; }
   position: absolute;
   z-index: 4;
   pointer-events: none;
-  touch-action: none;
 }
-.piece-layer.active { pointer-events: auto; }
+/* enabled only after the candles are blown — before that touches must pass
+   through to the cake (tap to blow) and the page must still scroll */
+.piece-layer.ready,
+.piece-layer.active { pointer-events: auto; touch-action: none; }
 .cake-piece {
   position: absolute;
   inset: 0;
