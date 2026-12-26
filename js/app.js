@@ -257,7 +257,18 @@
      ========================================================== */
   const loading = $("#loading-overlay");
   const hideLoading = () => loading.classList.add("done");
-  window.addEventListener("load", () => setTimeout(hideLoading, 900));
+  // fast path: only the loading screen + gift box are needed to reveal (don't wait for below-fold images)
+  const firstPaint = [...document.querySelectorAll(".wreath img, .gift-box-btn img")];
+  Promise.all(
+    firstPaint.map((img) =>
+      img.complete && img.naturalWidth
+        ? Promise.resolve()
+        : new Promise((res) => {
+            img.addEventListener("load", res, { once: true });
+            img.addEventListener("error", res, { once: true });
+          })
+    )
+  ).then(() => setTimeout(hideLoading, 450));
   setTimeout(hideLoading, 4500);
 
   /* ==========================================================

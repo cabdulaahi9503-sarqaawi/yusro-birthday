@@ -12,7 +12,10 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/style.css" />
-    <link rel="preload" as="image" href="assets/giftbox.png" />
+    <link rel="preload" as="image" href="assets/giftbox.png" fetchpriority="high" />
+    <link rel="preload" as="image" href="assets/flowers/flower-1.png" />
+    <link rel="preload" as="image" href="assets/flowers/flower-2.png" />
+    <link rel="preload" as="image" href="assets/flowers/flower-3.png" />
 
     <title>For You, Yusro | Happy Birthday</title>
     <meta name="description" content="A birthday surprise for Yusro — tap, blow the candles, unlock the gift." />
@@ -43,7 +46,7 @@
       <div class="gift-stage">
         <div class="gift-click-wrap">
           <button id="gift-box-btn" class="gift-box-btn" aria-label="Open your gift">
-            <img src="assets/giftbox.png" alt="" width="320" height="320" draggable="false" />
+            <img src="assets/giftbox.png" alt="" width="320" height="320" draggable="false" fetchpriority="high" />
           </button>
           <p class="gift-caption">For you, my Yusro.</p>
           <p class="gift-hint">(tap to open)</p>
@@ -60,7 +63,7 @@
         <!-- HERO -->
         <section class="hero">
           <div id="rose-deco" class="rose-deco">
-            <img src="assets/photos/lily.png" alt="" draggable="false" decoding="async" />
+            <img src="assets/photos/lily.png" alt="" width="560" height="561" draggable="false" decoding="async" />
           </div>
 
           <p class="hero-kicker">Happy Birthday</p>
@@ -68,7 +71,7 @@
           <p class="sub">Today is all about you.</p>
 
           <div class="centre-wrap">
-            <img src="assets/photos/yusro-hero.jpg" alt="Yusro" draggable="false" decoding="async" />
+            <img src="assets/photos/yusro-hero.jpg" alt="Yusro" width="560" height="996" draggable="false" decoding="async" />
             <p class="photo-caption">19 years of you</p>
           </div>
 
@@ -174,7 +177,7 @@
         <div class="lock-gate-zone">
           <div class="lock-gate-sticky">
             <button id="lock-btn" class="lock-btn" aria-label="Tap to unlock">
-              <img src="assets/photos/locked.png" alt="" draggable="false" loading="lazy" decoding="async" />
+              <img src="assets/photos/locked.png" alt="" width="300" height="300" draggable="false" loading="lazy" decoding="async" />
             </button>
             <p id="lock-hint" class="lock-hint">tap to open</p>
             <p id="lock-unlocked-msg" class="lock-unlocked-msg" hidden>&#10003; Unlocked</p>
@@ -225,7 +228,7 @@
       <div class="pk-lock-wrap">
         <div class="pk-ring1"></div>
         <div class="pk-ring2"></div>
-        <img src="assets/photos/locked.png" alt="" draggable="false" loading="lazy" decoding="async" />
+        <img src="assets/photos/locked.png" alt="" width="300" height="300" draggable="false" loading="lazy" decoding="async" />
       </div>
 
       <p id="pk-title" class="pk-title">Enter Passkey</p>
