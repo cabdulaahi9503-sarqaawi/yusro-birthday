@@ -768,11 +768,12 @@
   const SIZES = ["lg", "sm", "md", "lg", "sm", "md", "lg", "sm", "md", "lg"];
 
   const LETTER =
-    `Happy Birthday, ${NAME}!\n\n` +
-    `Today the whole world celebrates you — and so do I. Nineteen looks beautiful on you.\n\n` +
-    `May this new year bring you everything your heart has been quietly wishing for: peace in your mornings, laughter in your days, and success in everything you do.\n\n` +
-    `Keep smiling that beautiful smile, keep chasing your dreams, and never forget how special you are.\n\n` +
-    `Enjoy your day to the fullest. Happy 19th Birthday!\n\n— With love, your family`;
+    `My Dearest ${NAME},\n\n` +
+    `Happy 19th Birthday, my beautiful sister. Today is not just a celebration of the day you were born — it is a celebration of the light you bring into our lives every single day.\n\n` +
+    `Watching you grow into the wonderful young woman you are has been one of the greatest joys of my life. Your kindness, your gentle heart, and your beautiful smile make this world a softer, brighter place. I am so proud of you, more than words could ever truly hold.\n\n` +
+    `No matter where life takes us, always remember this: you are deeply loved, endlessly appreciated, and never alone. I will always be here for you — to cheer for you, to stand beside you, and to love you through every season of life.\n\n` +
+    `May this new chapter of your life be filled with peace, happiness, and dreams that bloom bigger than you ever imagined. You deserve every beautiful thing this world has to offer.\n\n` +
+    `With all my love, respect, and endless prayers,\nYour sister, always 🤍`;
 
   let built = false;
   function revealLockedContent() {
