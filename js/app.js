@@ -562,59 +562,227 @@
       bdayReveal.setAttribute("aria-hidden", "false");
       setTimeout(() => bdayReveal.scrollIntoView({ behavior: "smooth", block: "center" }), 250);
       // offer the cake cut
-      cutBtn.hidden = false;
+      cutHint.hidden = false;
+      syncLayerBox(); // pre-size the piece layer so the first drag measures correctly
     }, 750);
   }
   blowBtn.addEventListener("click", blowCandles);
 
-  /* ---- CAKE CUT (button + tap/click on cake) ---- */
-  const cutBtn = $("#cut-btn");
-  const knife = $("#knife");
-  const cakeHalves = $("#cake-halves");
+  /* ---- CAKE CUT: free drag cutting, unlimited pieces ---- */
+  const cutHint = $("#cut-hint");
+  const pieceLayer = $("#piece-layer");
+  const slashLine = $("#slash-line");
   const cutMsg = $("#cut-msg");
   const cakeStage = $(".cake-stage");
-  let cutDone = false;
+  let cakeUrl = null;
+  let pieces = [];
+  let cutCount = 0;
+  let dragFrom = null;
 
-  function buildHalves() {
-    if (cakeHalves.children.length) return;
-    ["half-l", "half-r"].forEach((cls) => {
-      const wrap = document.createElement("div");
-      wrap.className = "cake-half " + cls;
-      const clone = cakeSvg.cloneNode(true);
-      clone.removeAttribute("id");
-      clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
-      clone.style.visibility = "visible";
-      wrap.appendChild(clone);
-      cakeHalves.appendChild(wrap);
-    });
+  function syncLayerBox() {
+    const s = cakeSvg.getBoundingClientRect();
+    const st = cakeStage.getBoundingClientRect();
+    if (!s.width) return;
+    pieceLayer.style.left = s.left - st.left + "px";
+    pieceLayer.style.top = s.top - st.top + "px";
+    pieceLayer.style.width = s.width + "px";
+    pieceLayer.style.height = s.height + "px";
   }
 
-  function cutCake() {
-    if (cutDone || !blown) return;
-    cutDone = true;
+  function serializeCake() {
+    const clone = cakeSvg.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const s = cakeSvg.getBoundingClientRect();
+    clone.setAttribute("width", Math.round(s.width));
+    clone.setAttribute("height", Math.round(s.height));
+    // flames/glow/smoke rely on page CSS — strip them (candles are out by now anyway)
+    clone.querySelectorAll(".flame, .flame-glow, #smoke").forEach((el) => el.remove());
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+  }
 
-    buildHalves();
-    cakeSvg.style.visibility = "hidden";
-    cakeHalves.classList.add("active");
-    cutBtn.hidden = true;
+  function pctOf(e) {
+    const r = pieceLayer.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100];
+  }
+
+  function makePiece(poly, push) {
+    const el = document.createElement("div");
+    el.className = "cake-piece";
+    el.style.clipPath =
+      "polygon(" + poly.map((p) => p[0].toFixed(2) + "% " + p[1].toFixed(2) + "%").join(", ") + ")";
+    el.style.backgroundImage = 'url("' + cakeUrl + '")';
+    if (push) {
+      el.style.setProperty("--tx", push[0].toFixed(1) + "px");
+      el.style.setProperty("--ty", push[1].toFixed(1) + "px");
+      el.style.setProperty("--rot", push[2].toFixed(2) + "deg");
+    }
+    pieceLayer.appendChild(el);
+    return { el, poly };
+  }
+
+  // split a convex polygon by line a->b (in layer % coords); null if it doesn't cross twice
+  function splitPoly(poly, a, b) {
+    const n = poly.length;
+    const side = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    const xs = [];
+    for (let i = 0; i < n; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % n];
+      const sp = side(p);
+      const sq = side(q);
+      if ((sp > 0 && sq < 0) || (sp < 0 && sq > 0)) {
+        const t = sp / (sp - sq);
+        xs.push({ edge: i, pt: [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t] });
+      }
+    }
+    if (xs.length !== 2) return null;
+    const walk = (X, Y) => {
+      const out = [X.pt];
+      let k = (X.edge + 1) % n;
+      for (let g = 0; g <= n; g++) {
+        out.push(poly[k]);
+        if (k === Y.edge) break;
+        k = (k + 1) % n;
+      }
+      out.push(Y.pt);
+      return out;
+    };
+    return [walk(xs[0], xs[1]), walk(xs[1], xs[0])];
+  }
+
+  function centroid(poly) {
+    let x = 0;
+    let y = 0;
+    for (const p of poly) {
+      x += p[0];
+      y += p[1];
+    }
+    return [x / poly.length, y / poly.length];
+  }
+
+  // shoelace area in layer-%^2 — used to drop microscopic crumbs from near-parallel cuts
+  function polyArea(poly) {
+    let s = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % poly.length];
+      s += p[0] * q[1] - q[0] * p[1];
+    }
+    return Math.abs(s) / 2;
+  }
+
+  function tryCut(a, b) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 8) return false; // too short — treat as a tap
+    const W = pieceLayer.clientWidth;
+    const H = pieceLayer.clientHeight;
+    // cut line + outward normal in pixel space
+    const ax = (a[0] / 100) * W;
+    const ay = (a[1] / 100) * H;
+    const bx = (b[0] / 100) * W;
+    const by = (b[1] / 100) * H;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const nl = Math.hypot(dx, dy) || 1;
+    const nx = -dy / nl;
+    const ny = dx / nl;
+
+    const next = [];
+    let any = false;
+    for (const piece of pieces) {
+      const res = splitPoly(piece.poly, a, b);
+      if (res) {
+        any = true;
+        piece.el.remove();
+        for (const poly of res) {
+          if (polyArea(poly) < 25) continue; // skip crumbs (~5×5px)
+          const c = centroid(poly);
+          const dot = ((c[0] / 100) * W - ax) * nx + ((c[1] / 100) * H - ay) * ny;
+          const dir = dot >= 0 ? 1 : -1;
+          const push = [
+            nx * dir * (6 + Math.random() * 5),
+            ny * dir * (6 + Math.random() * 5) + 3,
+            dir * (Math.random() * 3 - 1.5),
+          ];
+          next.push(makePiece(poly, push));
+        }
+      } else {
+        next.push(piece);
+      }
+    }
+    if (!any) return false;
+    pieces = next;
+    cutCount++;
     SFX.slice();
-    knife.classList.add("slash");
-
-    setTimeout(() => cakeHalves.classList.add("split"), 340);
-
-    setTimeout(() => {
+    cutHint.textContent = "✂ " + pieces.length + " pieces — keep cutting!";
+    if (cutCount === 1) {
       SFX.pop();
       Confetti.burst(innerWidth / 2, innerHeight * 0.42, 70, 0.8);
       cutMsg.hidden = false;
       cutMsg.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }, 1150);
+    }
+    return true;
   }
 
-  cutBtn.addEventListener("click", cutCake);
+  function ensureCutting() {
+    if (pieces.length) return;
+    syncLayerBox();
+    cakeUrl = serializeCake();
+    cakeSvg.style.visibility = "hidden";
+    pieceLayer.classList.add("active");
+    pieces = [makePiece([[0, 0], [100, 0], [100, 100], [0, 100]], null)];
+  }
+
+  function positionSlash(a, b) {
+    const w = pieceLayer.clientWidth;
+    const h = pieceLayer.clientHeight;
+    const ax = (a[0] / 100) * w;
+    const ay = (a[1] / 100) * h;
+    const bx = (b[0] / 100) * w;
+    const by = (b[1] / 100) * h;
+    slashLine.style.left = ax + "px";
+    slashLine.style.top = ay + "px";
+    slashLine.style.width = Math.hypot(bx - ax, by - ay) + "px";
+    slashLine.style.transform = "rotate(" + ((Math.atan2(by - ay, bx - ax) * 180) / Math.PI).toFixed(2) + "deg)";
+  }
+
+  pieceLayer.addEventListener("pointerdown", (e) => {
+    if (!blown) return;
+    ensureCutting();
+    e.preventDefault();
+    try {
+      pieceLayer.setPointerCapture(e.pointerId);
+    } catch (_) {
+      /* synthetic/legacy pointers: capture is best-effort */
+    }
+    dragFrom = pctOf(e);
+    slashLine.style.display = "block";
+    positionSlash(dragFrom, dragFrom);
+  });
+  pieceLayer.addEventListener("pointermove", (e) => {
+    if (!dragFrom) return;
+    positionSlash(dragFrom, pctOf(e));
+  });
+  function endDrag(e) {
+    if (!dragFrom) return;
+    const from = dragFrom;
+    dragFrom = null;
+    slashLine.style.display = "none";
+    tryCut(from, pctOf(e));
+  }
+  pieceLayer.addEventListener("pointerup", endDrag);
+  pieceLayer.addEventListener("pointercancel", () => {
+    dragFrom = null;
+    slashLine.style.display = "none";
+  });
+  window.addEventListener("resize", () => {
+    if (pieces.length || !cutHint.hidden) syncLayerBox();
+  });
+
   cakeStage.addEventListener("click", (e) => {
-    if (e.target.closest("#cut-btn") || e.target.closest("#blow-btn")) return;
-    if (blown) cutCake();
-    else blowCandles();
+    if (e.target.closest("#blow-btn")) return;
+    if (!blown) blowCandles();
   });
 
   /* ==========================================================
